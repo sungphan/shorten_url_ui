@@ -1,68 +1,66 @@
-import React, { useState, useRef, useEffect, useContext } from "react";
-import { useNavigate } from "react-router-dom";
-import { assets } from "../assets/assets";
-import { AuthContext } from "../../context/AuthContext";
+import { useContext } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Toast } from "@base-ui/react/toast";
+import { Menu } from "@base-ui/react/menu";
+import { AuthContext } from "../../context/AuthContext.js";
+import { assets } from "../assets/assets.js";
+import { useI18n } from "../i18n/context.js";
+import { LinkIcon, LogOutIcon } from "./icons.jsx";
 
-const AvatarMenu = () => {
-  const [open, setOpen] = useState(false);
-  const menuRef = useRef(null);
+function initials(user) {
+  const source = (user?.name || user?.email || "").trim();
+  if (!source) return "";
+  const parts = source.split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : source.slice(0, 2);
+  return letters.toUpperCase();
+}
+
+const itemClass =
+  "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink outline-none select-none transition-colors data-highlighted:bg-surface-2";
+
+export default function AvatarMenu() {
+  const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
-  const { logout } = useContext(AuthContext);
-  const handleLogout = () => {
-    logout();
-    navigate("/");
+  const toast = Toast.useToastManager();
+  const { t } = useI18n();
 
-    setOpen(false);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("click", handleClickOutside);
-    return () => document.removeEventListener("click", handleClickOutside);
-  }, []);
+  async function handleSignOut() {
+    try {
+      await logout();
+      navigate("/", { replace: true });
+    } catch {
+      toast.add({ title: t("signOutFailed"), type: "error" });
+    }
+  }
 
   return (
-    <div className="relative" ref={menuRef}>
-      <img
-        className="h-10 w-10 rounded-full cursor-pointer"
-        src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=200"
-        alt="userImage2"
-        onClick={() => setOpen(!open)}
-      />
-
-      {open && (
-        <div className="absolute right-0 mt-2 w-56 p-4 bg-white border border-gray-300/30 text-gray-500 rounded-md font-medium shadow-lg z-50">
-          <ul className="flex flex-col gap-2">
-            <li className="flex items-center bg-blue-200 gap-2  cursor-pointer px-3 py-2 rounded">
-              <img className="h-5 w-5" src={assets.userIcon} />
-              <a href="#">Account</a>
-            </li>
-
-            <li className="flex items-center gap-3 cursor-pointer px-3 py-2 rounded hover:bg-gray-300/40 transition">
-              <img className="h-5 w-5" src={assets.linkIcon} />
-              <a href="/dashboard">My link</a>
-            </li>
-
-            <div className="w-full h-px bg-gray-300/50 my-2"></div>
-
-            <li className="flex items-center gap-3 px-3 py-2 rounded hover:bg-red-300/40 hover:text-red-500 transition">
-              <img className="w-5 h-5" src={assets.logoutIcon} />
-              <button
-                onClick={handleLogout}
-                className="text-red-500 hover:text-red-700 w-full text-left"
-              >
-                Logout
-              </button>
-            </li>
-          </ul>
-        </div>
-      )}
-    </div>
+    <Menu.Root>
+      <Menu.Trigger
+        aria-label={user?.name ? t("accountMenuFor", { name: user.name }) : t("accountMenu")}
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white shadow-sm ring-2 ring-white/90 transition-all hover:bg-brand-hover active:scale-95 data-popup-open:bg-brand-hover dark:ring-surface"
+      >
+        {initials(user) || <img src={assets.userIcon} alt="" className="h-5 w-5 invert" />}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={8} align="end" className="z-50 outline-none">
+          <Menu.Popup className="w-64 origin-(--transform-origin) rounded-2xl border border-line bg-surface p-2 shadow-xl outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0">
+            {(user?.name || user?.email) && (
+              <div className="mb-1.5 border-b border-line px-3 pt-1.5 pb-3">
+                {user?.name && <p className="truncate font-semibold text-ink">{user.name}</p>}
+                {user?.email && <p className="mt-0.5 truncate text-xs text-ink-3">{user.email}</p>}
+              </div>
+            )}
+            <Menu.LinkItem closeOnClick render={<Link to="/links" />} className={itemClass}>
+              <LinkIcon className="h-4 w-4 text-ink-3" />
+              <span>{t("myLinks")}</span>
+            </Menu.LinkItem>
+            <Menu.Item onClick={handleSignOut} className={`${itemClass} text-danger data-highlighted:bg-danger-soft`}>
+              <LogOutIcon className="h-4 w-4" />
+              <span>{t("signOut")}</span>
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
-};
-
-export default AvatarMenu;
+}

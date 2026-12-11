@@ -15,38 +15,46 @@ TinyR Frontend là giao diện người dùng cho hệ thống rút gọn URL Ti
 ## Kiến trúc thư mục
 
 ```
-├── src/
-│ ├── assets/ # Hình ảnh, icon
-│ ├── components/ # UI components tái sử dụng
-│ ├── context/ # AuthContext, URLContext
-│ ├── pages/ # Các trang giao diện
-│ ├── hooks/ # Custom Hooks (useAuth, useFetch,...)
-│ └── App.jsx # Router và root component
+src/
+├── api/ # Gọi backend
+├── context/ # Phiên đăng nhập
+└── src/
+    ├── assets/ # Hình ảnh, icon
+    ├── components/ # Thành phần giao diện
+    ├── pages/ # Các trang giao diện
+    └── App.jsx # Router và root component
 ```
 
 ## Điểm nhấn kỹ thuật
 
-- AuthContext quản lý trạng thái người dùng (token, user, isVerified) trên toàn ứng dụng.
-- Hỗ trợ Persistent Login bằng localStorage để duy trì phiên làm việc sau khi reload.
-- Xử lý luồng Email Verification: redirect tự động và xác thực token từ URL.
-- Route Guarding: chặn truy cập các tính năng chính nếu tài khoản chưa được xác thực.
+- Khách có thể rút gọn URL, sao chép link và tải mã QR.
+- Tài khoản mới xác minh bằng liên kết email của Firebase.
+- Phiên Firebase được gia hạn khi còn hợp lệ; khi đăng xuất cần xóa thành công phiên Firebase.
 - Responsive Design với Tailwind CSS theo hướng Mobile First.
 
 ## Hướng dẫn chạy
 
 ### 1. Clone và cài đặt
+
+Cần pnpm `12.10.1`.
+
 ```bash
 git clone https://github.com/sung2708/shorten_url_ui
 cd shorten_url_ui/src
-yarn install
+pnpm install --frozen-lockfile
 ```
-### 2. Tạo file `.env.local`
-```.env
-VITE_API_BASE_URL=http://localhost:8080
-```
+### 2. Biến môi trường
+URL của backend không viết cứng trong code:
+
+- **Dev:** `src/.env.development` (đã có sẵn) gọi `/api/v1` và proxy sang backend local `http://localhost:8080`.
+  Muốn đổi cho riêng máy bạn thì tạo `src/.env.development.local`.
+- **Production:** bản build được backend Go phục vụ trên cùng domain với API, nên `src/.env.production`
+  dùng đường dẫn tương đối `/api/v1`, không cần URL nào. Xem README của backend (mục 5) để build và deploy.
+
+Xem `src/.env.example`.
 
 ### 3. Chạy ứng dụng
 ```bash
-yarn run dev
+pnpm dev
 ```
 Project by **sung2708**
