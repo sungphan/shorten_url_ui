@@ -1,11 +1,10 @@
 # CI: lint, test and build every pull request and push.
-# On main, once everything passes, start the API repository's CI/CD workflow,
-# which builds the image with this UI inside and deploys it to Render.
+# Once everything passes, dispatch the matching branch in the API repository.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
   pull_request:
   workflow_dispatch:
 
@@ -36,7 +35,7 @@ jobs:
 
   deploy:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     steps:
       - name: Start the API repository's deploy
@@ -50,5 +49,9 @@ jobs:
             echo "API_REPO_DISPATCH_TOKEN is not set: checks passed, deploy not started."
             exit 0
           fi
-          gh workflow run ci-cd.yml --repo "$API_REPO" --ref main -f "ui_sha=$GITHUB_SHA"
+          if ! gh workflow view ci-cd.yml --repo "$API_REPO" >/dev/null 2>&1; then
+            echo "Cannot access the API workflow on its default branch; check the workflow and token." >&2
+            exit 1
+          fi
+          gh workflow run ci-cd.yml --repo "$API_REPO" --ref "$GITHUB_REF_NAME" -f "ui_sha=$GITHUB_SHA"
           echo "Started CI/CD in $API_REPO"
