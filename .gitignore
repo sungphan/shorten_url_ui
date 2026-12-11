@@ -69,6 +69,8 @@ web_modules/
 .env
 .env.*
 !.env.example
+!src/.env.development
+!src/.env.production
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -137,3 +139,12 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local notes and AI-tool state
+/docs/
+AGENTS.md
+CLAUDE.md
+.codex/
+.claude/
+*.local.md
+.DS_Store

@@ -1,6 +1,124 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wdth,wght@0,62.5..100,100..900;1,62.5..100,100..900&family=Outfit:wght@100..900&display=swap");
+@import "@fontsource-variable/lexend";
 @import "tailwindcss";
 
-* {
-  font-family: Outfit;
+/* `dark:` follows the .dark class on <html> (set from the theme setting). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic colours. Components use these (bg-surface, text-ink, …) so dark
+   mode only has to swap the variables below. */
+@theme {
+  --font-sans: "Lexend Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f5f9;
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-ink-3: #475569;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-field: #cbd5e1;
+  --color-brand: #0f4c81;
+  --color-brand-hover: #0b3b66;
+  --color-link: #0f4c81;
+  --color-link-hover: #092d4f;
+  --color-danger: #c81e1e;
+  --color-danger-hover: #9b1c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #fecaca;
+  --color-success: #15803d;
+  --color-chart: #0284c7;
+}
+
+.dark {
+  --color-page: #0b1120;
+  --color-surface: #111827;
+  --color-surface-2: #1e293b;
+  --color-ink: #f8fafc;
+  --color-ink-2: #cbd5e1;
+  --color-ink-3: #94a3b8;
+  --color-line: #233046;
+  --color-line-strong: #334155;
+  --color-field: #334155;
+  --color-brand: #0284c7;
+  --color-brand-hover: #0369a1;
+  --color-link: #7dd3fc;
+  --color-link-hover: #bae6fd;
+  --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
+  --color-danger-soft: #3b1219;
+  --color-danger-line: #7f1d1d;
+  --color-success: #4ade80;
+  --color-chart: #38bdf8;
+}
+
+body {
+  @apply bg-page text-ink antialiased selection:bg-brand/15 selection:text-brand;
+}
+
+/* Hero background: small WebP for phones, large for wider screens, with a
+   subtle atmospheric scrim so white text and glass UI stay crisp. */
+.hero-bg {
+  background-image:
+    linear-gradient(180deg, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.22) 45%, rgba(15, 23, 42, 0.52) 100%),
+    url("./assets/hero-1024.webp");
+}
+@media (min-width: 1024px) {
+  .hero-bg {
+    background-image:
+      linear-gradient(180deg, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.22) 45%, rgba(15, 23, 42, 0.52) 100%),
+      url("./assets/hero-1920.webp");
+  }
+}
+
+@utility field {
+  @apply w-full rounded-xl border border-field bg-surface px-4 py-3 text-base text-ink shadow-2xs transition-colors placeholder:text-ink-3/65 hover:border-line-strong focus:border-brand focus:ring-3 focus:ring-brand/15 focus:outline-2 focus:outline-transparent;
+}
+
+.auth-form {
+  @apply grid w-full gap-3 text-sm text-ink;
+}
+
+.auth-form label {
+  @apply font-medium text-ink-2;
+}
+
+.auth-form > input {
+  @apply field;
+}
+
+@utility btn-primary {
+  @apply inline-flex items-center justify-center rounded-full bg-brand px-5 py-3 font-medium text-white shadow-sm shadow-brand/25 transition-all hover:bg-brand-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+}
+
+@utility btn-secondary {
+  @apply inline-flex items-center justify-center rounded-full border border-line-strong bg-surface px-4 py-2.5 font-medium text-ink shadow-2xs transition-all hover:bg-surface-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+}
+
+@utility btn-small {
+  @apply inline-flex items-center justify-center rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink shadow-2xs transition-all hover:bg-surface-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+}
+
+@utility link {
+  @apply text-link underline decoration-link/40 underline-offset-3 transition-colors hover:text-link-hover hover:decoration-link-hover;
+}
+
+/* Tailwind v4 no longer gives buttons a pointer cursor; restore it so
+   clickable things look clickable on hover. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+/* Base UI renders popups in portals; a separate stacking context for the app
+   keeps them above page content regardless of z-index inside the app. */
+#root {
+  isolation: isolate;
 }

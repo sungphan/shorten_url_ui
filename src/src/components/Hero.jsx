@@ -1,454 +1,410 @@
-import { AuthContext } from "../../context/AuthContext";
-import { useContext, useState, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { QRCodeSVG } from "qrcode.react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { Toast } from "@base-ui/react/toast";
 import url from "../../api/url";
-import { assets } from "../assets/assets";
+import { AuthContext } from "../../context/AuthContext.js";
+import { normalizeWebUrl } from "../normalizeWebUrl.js";
+import { useI18n } from "../i18n/context.js";
+import { fromLocalInput, toLocalInput } from "../lib/datetime.js";
+import { gsap, useGSAP, withMotion } from "../lib/motion.js";
+import QrPanel from "./QrPanel.jsx";
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  LinkIcon,
+  PlusIcon,
+  SlidersIcon,
+} from "./icons.jsx";
 
-const Hero = () => {
-  const [shortUrlData, setShortUrlData] = useState(null);
-  const [longURL, setLongURL] = useState("");
-  const [error, setError] = useState(null);
+export default function Hero({ notice }) {
+  const { isLogined, logout } = useContext(AuthContext);
+  const { t, apiError, formatDateTime } = useI18n();
+  const toast = Toast.useToastManager();
+  const [result, setResult] = useState(null);
+  const [longUrl, setLongUrl] = useState("");
+  const [alias, setAlias] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [error, setError] = useState("");
+  const [sessionIssue, setSessionIssue] = useState(null);
+  const [clearingSession, setClearingSession] = useState(false);
   const [loading, setLoading] = useState(false);
-  const qrCodeRef = useRef(null);
+  const [copiedKey, setCopiedKey] = useState(null);
+  const copyTimerRef = useRef(null);
+  const focusRef = useRef(null);
+  const shouldFocus = useRef(false);
+  const heroRef = useRef(null);
+  const cardRef = useRef(null);
+  const firstRender = useRef(true);
 
-  const { isLogined } = useContext(AuthContext);
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
 
-  const validateURL = (urlString) => {
-    try {
-      const url = new URL(urlString);
-      return url.protocol === "http:" || url.protocol === "https:";
-    } catch {
-      return false;
+  useEffect(() => {
+    if (shouldFocus.current) {
+      focusRef.current?.focus();
+      shouldFocus.current = false;
     }
-  };
+  }, [result]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError(null);
+  // Initial hero entrance: restrained, GPU-only stagger that respects reduced motion.
+  useGSAP(
+    () =>
+      withMotion(() => {
+        gsap.from("[data-hero-enter]", {
+          opacity: 0,
+          y: 16,
+          duration: 0.55,
+          ease: "power3.out",
+          stagger: 0.08,
+          clearProps: "transform,opacity",
+        });
+      }, heroRef),
+    { scope: heroRef },
+  );
 
-    // Validate URL
-    if (!longURL.trim()) {
-      setError("Please enter a URL");
+  // When the card switches between the form and the result, its new content
+  // fades up instead of popping in.
+  useGSAP(
+    () => {
+      if (firstRender.current) {
+        firstRender.current = false;
+        return;
+      }
+      return withMotion(() => {
+        // opacity, not autoAlpha: the new heading or input takes focus right
+        // away, and a visibility:hidden element can't be focused.
+        gsap.from(gsap.utils.toArray(cardRef.current.children), {
+          opacity: 0,
+          y: 10,
+          duration: 0.35,
+          ease: "power2.out",
+          stagger: 0.05,
+          clearProps: "all",
+        });
+      }, cardRef);
+    },
+    { scope: cardRef, dependencies: [result] },
+  );
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (loading) return;
+    setSessionIssue(null);
+    const original = normalizeWebUrl(longUrl);
+    if (!original) {
+      setError(t("urlInvalid"));
       return;
     }
 
-    // Add protocol if missing
-    let urlToShorten = longURL.trim();
-    if (
-      !urlToShorten.startsWith("http://") &&
-      !urlToShorten.startsWith("https://")
-    ) {
-      urlToShorten = "https://" + urlToShorten;
-    }
-
-    if (!validateURL(urlToShorten)) {
-      setError("Please enter a valid URL");
-      return;
-    }
-
+    setError("");
+    const requestedToken = localStorage.getItem("jwt_token");
     setLoading(true);
     try {
-      const response = await url.getShortcode(urlToShorten);
-      const data = response.data;
-
-      // Ensure the shortened URL has a protocol
-      let shortUrl = data.url;
-      if (shortUrl) {
-        // If URL already has protocol, keep it as is
-        if (shortUrl.startsWith("http://") || shortUrl.startsWith("https://")) {
-          // URL already has protocol, use as is
-        } else {
-          // Check if it's localhost or relative path
-          if (
-            shortUrl.includes("localhost") ||
-            shortUrl.startsWith("127.0.0.1")
-          ) {
-            shortUrl = "http://" + shortUrl;
-          } else {
-            // For other URLs, try to preserve the original protocol or default to https
-            const originalProtocol = urlToShorten.startsWith("http://")
-              ? "http://"
-              : "https://";
-            shortUrl = originalProtocol + shortUrl;
-          }
-        }
-      }
-
-      setShortUrlData({
-        short: shortUrl,
-        long: data.longURL || urlToShorten,
+      const { data } = await url.getShortcode(original, {
+        alias: isLogined ? alias.trim() : "",
+        expiresAt: fromLocalInput(expiry),
       });
-      setError(null);
-    } catch (err) {
-      setError(
-        err.response?.data?.error || "Failed to shorten URL. Please try again.",
+      const returnedUrl = data?.url;
+      const short = normalizeWebUrl(
+        typeof returnedUrl === "string" && /^(?:localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(returnedUrl)
+          ? `http://${returnedUrl}`
+          : returnedUrl,
       );
+      if (!short) {
+        setError(t("badServerLink"));
+        return;
+      }
+      shouldFocus.current = true;
+      setResult({ short, original, expiresAt: data?.expires_at ?? null });
+    } catch (err) {
+      const expired = err.code === "ERR_SESSION_EXPIRED" || (err.response?.status === 401 && err.config?.headers?.Authorization);
+      const sameSession = localStorage.getItem("jwt_token") === requestedToken;
+      setSessionIssue(expired && sameSession ? { token: requestedToken } : null);
+      setError(expired && sameSession ? t("sessionExpiredGuest") : apiError(err));
     } finally {
       setLoading(false);
     }
-  };
-  const shortenText = (text, maxLength = 30) => {
-    if (text.length <= maxLength) return text;
-    return text.slice(0, maxLength) + "...";
-  };
+  }
 
-  const handleCopy = async (text) => {
-    if (!text) return;
+  async function continueAsGuest() {
+    if (clearingSession || !sessionIssue) return;
+    if (isLogined || localStorage.getItem("jwt_token") !== sessionIssue.token) {
+      setSessionIssue(null);
+      setError("");
+      return;
+    }
+    setClearingSession(true);
     try {
-      await navigator.clipboard.writeText(text);
-      const toast = document.createElement("div");
-      toast.textContent = "Copied to clipboard!";
-      toast.style.position = "fixed";
-      toast.style.bottom = "30px";
-      toast.style.right = "30px";
-      toast.style.background = "#4ade80";
-      toast.style.color = "#fff";
-      toast.style.padding = "8px 16px";
-      toast.style.borderRadius = "8px";
-      toast.style.boxShadow = "0 2px 10px rgba(0,0,0,0.15)";
-      toast.style.zIndex = "9999";
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 2000);
-    } catch (err) {
-      console.error("Failed to copy: ", err);
+      await logout(sessionIssue.token);
+      setSessionIssue(null);
+      setError("");
+    } catch {
+      setError(t("signOutFailed"));
+    } finally {
+      setClearingSession(false);
     }
-  };
+  }
 
-  const handleInputChange = (e) => {
-    setLongURL(e.target.value);
-    if (error) {
-      setError(null);
-    }
-  };
-
-  const downloadQRCode = () => {
-    if (!qrCodeRef.current) return;
-
+  async function copyLink(link, titleKey, key) {
     try {
-      const svg = qrCodeRef.current.querySelector("svg");
-      if (!svg) return;
-      const svgData = new XMLSerializer().serializeToString(svg);
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      const img = new Image();
-
-      img.onload = () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob((blob) => {
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = `qrcode-${shortUrlData.short.replace(/[^a-zA-Z0-9]/g, "-")}.png`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(url);
-        });
-      };
-
-      img.src =
-        "data:image/svg+xml;base64," +
-        btoa(unescape(encodeURIComponent(svgData)));
-    } catch (err) {
-      console.error("Failed to download QR code:", err);
-      const toast = document.createElement("div");
-      toast.textContent = "Failed to download QR code";
-      toast.style.position = "fixed";
-      toast.style.bottom = "30px";
-      toast.style.right = "30px";
-      toast.style.background = "#ef4444";
-      toast.style.color = "#fff";
-      toast.style.padding = "8px 16px";
-      toast.style.borderRadius = "8px";
-      toast.style.boxShadow = "0 2px 10px rgba(0,0,0,0.15)";
-      toast.style.zIndex = "9999";
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 2000);
+      await navigator.clipboard.writeText(link);
+      setCopiedKey(key);
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
+      toast.add({ title: t(titleKey), description: link });
+    } catch {
+      toast.add({ title: t("copyFailed"), description: t("copyFailedHint"), type: "error" });
     }
-  };
+  }
 
-  const copyQRCode = async () => {
-    if (!qrCodeRef.current) return;
+  function reset() {
+    shouldFocus.current = true;
+    setCopiedKey(null);
+    setResult(null);
+    setLongUrl("");
+    setAlias("");
+    setExpiry("");
+  }
 
-    try {
-      const svg = qrCodeRef.current.querySelector("svg");
-      if (!svg) return;
-      const svgData = new XMLSerializer().serializeToString(svg);
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      const img = new Image();
+  const origin = typeof window !== "undefined" ? window.location.host : "";
+  const showSessionIssue = sessionIssue && !isLogined && localStorage.getItem("jwt_token") === sessionIssue.token;
 
-      img.onload = () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob(async (blob) => {
-          try {
-            await navigator.clipboard.write([
-              new ClipboardItem({ "image/png": blob }),
-            ]);
-            const toast = document.createElement("div");
-            toast.textContent = "QR code copied to clipboard!";
-            toast.style.position = "fixed";
-            toast.style.bottom = "30px";
-            toast.style.right = "30px";
-            toast.style.background = "#4ade80";
-            toast.style.color = "#fff";
-            toast.style.padding = "8px 16px";
-            toast.style.borderRadius = "8px";
-            toast.style.boxShadow = "0 2px 10px rgba(0,0,0,0.15)";
-            toast.style.zIndex = "9999";
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 2000);
-          } catch (err) {
-            console.error("Failed to copy QR code:", err);
-            const toast = document.createElement("div");
-            toast.textContent = "Failed to copy QR code";
-            toast.style.position = "fixed";
-            toast.style.bottom = "30px";
-            toast.style.right = "30px";
-            toast.style.background = "#ef4444";
-            toast.style.color = "#fff";
-            toast.style.padding = "8px 16px";
-            toast.style.borderRadius = "8px";
-            toast.style.boxShadow = "0 2px 10px rgba(0,0,0,0.15)";
-            toast.style.zIndex = "9999";
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 2000);
-          }
-        });
-      };
-
-      img.src =
-        "data:image/svg+xml;base64," +
-        btoa(unescape(encodeURIComponent(svgData)));
-    } catch (err) {
-      console.error("Failed to copy QR code:", err);
-      const toast = document.createElement("div");
-      toast.textContent = "Failed to copy QR code";
-      toast.style.position = "fixed";
-      toast.style.bottom = "30px";
-      toast.style.right = "30px";
-      toast.style.background = "#ef4444";
-      toast.style.color = "#fff";
-      toast.style.padding = "8px 16px";
-      toast.style.borderRadius = "8px";
-      toast.style.boxShadow = "0 2px 10px rgba(0,0,0,0.15)";
-      toast.style.zIndex = "9999";
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 2000);
-    }
-  };
-  useEffect(() => {
-    if (!isLogined) {
-      setShortUrlData(null);
-      setLongURL("");
-      setError(null);
-    }
-  }, [isLogined]);
   return (
-    <div className='flex flex-col items-center justify-center h-screen text-white bg-[url("/src/assets/heroImage.png")] bg-no-repeat bg-cover bg-center'>
-      <h4 className="font-family text-xl md:text-3xl md:text-[48px] md:leading-[48px] font-bold md:font-extrabold max-w-xl m-2">
-        Shorten & Track Your URLs
-      </h4>
+    <main
+      id="main"
+      ref={heroRef}
+      className="hero-bg flex min-h-dvh flex-col items-center justify-center bg-gray-900 bg-cover bg-center px-4 pt-24 pb-8"
+    >
+      <div className="mb-7 max-w-xl text-center">
+        <h1 data-hero-enter className="text-3xl font-bold tracking-tight text-white drop-shadow-sm md:text-5xl">{t("homeTitle")}</h1>
+        <p data-hero-enter className="mt-2.5 text-sm font-medium text-white/85 drop-shadow-xs sm:text-base">{t("appTagline")}</p>
+      </div>
 
-      {!isLogined ? (
-        <p className="max-w-130 m-2 text-sm md:text-base font-medium">
-          Shorten instantly. Log In to track clicks and control your links from
-          a private dashboard. Transform your URLs into data assets—
-          <b className="text-bl">
-            <i>
-              <Link
-                className="text-blue-700 hover:underline"
-                to="/auth?mode=signup"
-              >
-                Sign Up
-              </Link>{" "}
-              Now!
-            </i>
-          </b>
-        </p>
-      ) : (
-        <div className="mt-2"></div>
-      )}
-      <div className="text-gray-900 bg-blue-200/90 mx-auto max-w-xl md:p-10 p-8 text-center text-sm rounded-2xl shadow-[0px_0px_10px_0px] shadow-black/10 opacity-70 ml-4 mr-4">
-        {shortUrlData ? (
+      <section ref={cardRef} data-hero-enter className="w-full max-w-xl rounded-2xl bg-surface p-6 text-ink shadow-xl ring-1 ring-black/8 dark:ring-white/10 sm:p-8">
+        {notice && (
+          <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-sm font-medium text-success">
+            <CheckIcon className="h-4 w-4 shrink-0" />
+            <span>{notice}</span>
+          </p>
+        )}
+        {result ? (
           <>
-            <h2 className="text-2xl font-semibold mb-6 text-center text-gray-900">
-              Shorten URL
-            </h2>
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-success">
+                <CheckIcon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 tabIndex={-1} ref={focusRef} className="text-lg font-semibold tracking-tight sm:text-xl">
+                  {t("yourShortLink")}
+                </h2>
+                {result.expiresAt && (
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-3">
+                    <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t("expiresOn", { date: formatDateTime(result.expiresAt) })}</span>
+                  </p>
+                )}
+              </div>
+            </div>
 
-            <div className="space-y-3">
-              <p className="flex items-center justify-center flex-wrap gap-2">
-                <span>Shorten URL:</span>
+            <div className="mt-4 rounded-xl border border-brand/20 bg-brand/[0.04] p-4 dark:border-link/25 dark:bg-link/[0.07]">
+              <div className="flex items-center justify-between gap-3">
                 <a
-                  className="text-blue-600 hover:text-blue-800 hover:underline font-medium break-all cursor-pointer"
-                  href={shortUrlData.short}
+                  href={result.short}
                   target="_blank"
                   rel="noopener noreferrer"
+                  className="min-w-0 flex-1 text-base font-semibold break-all text-link transition-colors hover:text-link-hover hover:underline sm:text-lg"
                 >
-                  {shortUrlData.short}
+                  {result.short}
                 </a>
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleCopy(shortUrlData.short);
-                  }}
-                  className="text-gray-600 hover:text-gray-800"
-                  title="Copy shorten URL"
-                >
-                  <img
-                    src={assets.clipboardIcon}
-                    alt="Copy"
-                    className="inline w-3 h-3 cursor-pointer hover:opacity-75"
-                  />
-                </button>
-              </p>
-
-              <p>
-                Original URL:{" "}
                 <a
-                  className="text-blue-500 hover:underline"
-                  href={shortUrlData.long}
+                  href={result.short}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={result.short}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-surface hover:text-link"
                 >
-                  {shortenText(shortUrlData.long, 40)}
-                </a>{" "}
-                <button
-                  onClick={() => handleCopy(shortUrlData.long)}
-                  className="ml-2 text-gray-600 hover:text-gray-800"
-                  title="Copy original URL"
-                >
-                  <img
-                    src={assets.clipboardIcon}
-                    alt="Copy"
-                    className="inline w-3 h-3 cursor-pointer hover:opacity-75"
-                  />
-                </button>
-              </p>
-
-              {/* QR Code Section */}
-              <div className="flex flex-col items-center mt-6 pt-6 border-t border-gray-300">
-                <p className="text-sm font-semibold text-gray-700 mb-3">
-                  Scan QR Code
-                </p>
-                <div
-                  className="bg-white p-4 rounded-lg shadow-md"
-                  ref={qrCodeRef}
-                >
-                  <QRCodeSVG
-                    value={shortUrlData.short}
-                    size={200}
-                    level="H"
-                    includeMargin={true}
-                  />
-                </div>
-
-                {/* QR Code Actions */}
-                <div className="flex gap-3 mt-4">
-                  <button
-                    onClick={copyQRCode}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-500 text-white rounded-full hover:bg-indigo-600 transition-colors text-sm font-medium"
-                    title="Copy QR code image"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                      />
-                    </svg>
-                    Copy QR
-                  </button>
-                  <button
-                    onClick={downloadQRCode}
-                    className="flex items-center gap-2 px-4 py-2 bg-gray-500 text-white rounded-full hover:bg-gray-600 transition-colors text-sm font-medium"
-                    title="Download QR code image"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                      />
-                    </svg>
-                    Download
-                  </button>
-                </div>
+                  <ExternalLinkIcon className="h-4 w-4" />
+                </a>
               </div>
 
+              <div className="mt-2.5 flex items-baseline gap-1.5 border-t border-line/80 pt-2.5 text-xs text-ink-3">
+                <span className="shrink-0 font-medium text-ink-2">{t("originalUrl")}</span>
+                <a
+                  href={result.original}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={result.original}
+                  className="min-w-0 flex-1 truncate transition-colors hover:text-ink hover:underline"
+                >
+                  {result.original}
+                </a>
+              </div>
+            </div>
+
+            <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
               <button
-                onClick={() => {
-                  setShortUrlData(null);
-                  setLongURL("");
-                  setError(null);
-                }}
-                className="rounded-full w-full mt-4 bg-gray-400 py-2.5 text-gray-900 hover:bg-gray-600 cursor-pointer"
+                type="button"
+                onClick={() => copyLink(result.short, "shortLinkCopied", "short")}
+                className="btn-primary gap-2 px-4 py-2.5 text-sm"
               >
-                Shorten Another URL
+                {copiedKey === "short" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+                <span>{copiedKey === "short" ? t("copied") : t("copyShortLink")}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => copyLink(result.original, "originalLinkCopied", "original")}
+                className="btn-secondary gap-2 px-4 py-2.5 text-sm"
+              >
+                {copiedKey === "original" ? <CheckIcon className="h-4 w-4 text-success" /> : <CopyIcon className="h-4 w-4 text-ink-3" />}
+                <span>{copiedKey === "original" ? t("copied") : t("copyOriginalLink")}</span>
+              </button>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-line bg-surface-2/60 p-4">
+              <QrPanel value={result.short} layout="horizontal" heading={t("qrCode")} hint={t("qrHint")} />
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <button
+                type="button"
+                onClick={reset}
+                className="-ml-2.5 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                <PlusIcon className="h-4 w-4" />
+                <span>{t("shortenAnother")}</span>
+              </button>
+              {isLogined ? (
+                <Link
+                  to="/links"
+                  className="-mr-2.5 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-link transition-colors hover:bg-brand/10 hover:text-link-hover"
+                >
+                  <span>{t("viewInMyLinks")}</span>
+                  <ArrowRightIcon className="h-4 w-4" />
+                </Link>
+              ) : (
+                <p className="text-xs text-ink-3">
+                  {t("guestSavePrompt")}{" "}
+                  <Link to="/auth?mode=signin" className="link font-medium">{t("signIn")}</Link>
+                </p>
+              )}
             </div>
           </>
         ) : (
-          <>
-            <h2 className="text-2xl font-semibold mb-6 text-center text-gray-900">
-              Shorten Your URL Here
-            </h2>
-
-            <form onSubmit={handleSubmit}>
-              <label htmlFor="url-form" className="font-semibold">
-                URL
-              </label>
-
-              {error && (
-                <div className="mt-2 p-2 text-sm text-red-700 bg-red-100 rounded-lg border border-red-300">
-                  {error}
-                </div>
-              )}
-
+          <form onSubmit={handleSubmit}>
+            <label htmlFor="url-form" className="block text-sm font-semibold text-ink-2">{t("urlLabel")}</label>
+            <div className="relative mt-2">
+              <LinkIcon className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-ink-3" />
               <input
                 id="url-form"
-                className="rounded-full text-gray-900 w-full border mt-1 border-gray-500 hover:border-white outline-none py-2.5 px-4 disabled:opacity-50"
+                ref={focusRef}
+                className="field py-3.5 pl-11"
                 type="text"
-                value={longURL}
-                onChange={handleInputChange}
-                placeholder="e.g., https://example.com/very/long/link"
-                disabled={loading}
+                inputMode="url"
+                autoComplete="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={longUrl}
+                onChange={(event) => {
+                  setLongUrl(event.target.value);
+                  setError("");
+                }}
+                placeholder={t("urlPlaceholder")}
+                readOnly={loading}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "shorten-error" : undefined}
                 required
               />
+            </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="rounded-full w-full my-3 bg-gray-500 active:scale-95 transition py-2.5 text-gray-900 hover:bg-gray-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? "Shortening..." : "Get Short Link"}
+            <Collapsible.Root className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-2/40 transition-colors data-open:bg-surface-2/60">
+              <Collapsible.Trigger className="group flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-ink-2 transition-colors hover:text-ink">
+                <span className="inline-flex items-center gap-2">
+                  <SlidersIcon className="h-4 w-4 text-ink-3" />
+                  <span>{t("moreOptions")}</span>
+                </span>
+                <ChevronRightIcon className="h-4 w-4 text-ink-3 transition-transform duration-200 ease-out group-data-panel-open:rotate-90" />
+              </Collapsible.Trigger>
+              <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-out data-starting-style:h-0 data-starting-style:opacity-0 data-ending-style:h-0 data-ending-style:opacity-0">
+                <div className="mx-4 grid gap-4 border-t border-line/80 pt-4 pb-4">
+                  <div>
+                    <label htmlFor="alias" className="block text-sm font-medium text-ink-2">{t("aliasLabel")}</label>
+                    <div className="mt-1.5 flex items-stretch overflow-hidden rounded-xl border border-field bg-surface shadow-2xs transition-colors focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15">
+                      {origin && (
+                        <span className="hidden items-center border-r border-line bg-surface-2 px-3 text-sm text-ink-3 select-none sm:flex" aria-hidden="true">
+                          {origin}/
+                        </span>
+                      )}
+                      <input
+                        id="alias"
+                        className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base text-ink placeholder:text-ink-3/65 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                        value={alias}
+                        onChange={(e) => {
+                          setAlias(e.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32));
+                          setError("");
+                        }}
+                        placeholder="summer-sale"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        minLength={3}
+                        maxLength={32}
+                        pattern="[A-Za-z0-9_\-]{3,32}"
+                        disabled={!isLogined || loading}
+                        aria-describedby="alias-hint"
+                      />
+                    </div>
+                    <p id="alias-hint" className="mt-1.5 text-xs break-all text-ink-3">
+                      {isLogined ? (
+                        t("aliasHint", { example: `${origin}/${alias || "summer-sale"}` })
+                      ) : (
+                        <Link to="/auth?mode=signin" className="link">{t("aliasSignIn")}</Link>
+                      )}
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="expiry" className="block text-sm font-medium text-ink-2">{t("expiryLabel")}</label>
+                    <input
+                      id="expiry"
+                      type="datetime-local"
+                      className="field mt-1.5 py-2.5"
+                      value={expiry}
+                      min={toLocalInput(new Date(Date.now() + 60_000))}
+                      onChange={(e) => {
+                        setExpiry(e.target.value);
+                        setError("");
+                      }}
+                      readOnly={loading}
+                      aria-describedby="expiry-hint"
+                    />
+                    <p id="expiry-hint" className="mt-1.5 text-xs text-ink-3">{t("expiryHint")}</p>
+                  </div>
+                </div>
+              </Collapsible.Panel>
+            </Collapsible.Root>
+
+            {error && (!sessionIssue || showSessionIssue) && (
+              <p id="shorten-error" role="alert" className="mt-3.5 flex items-center gap-2 rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+                <AlertCircleIcon className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </p>
+            )}
+            {showSessionIssue && (
+              <button type="button" onClick={continueAsGuest} disabled={clearingSession} className="link mt-3 text-sm">
+                {clearingSession ? t("signingOut") : t("continueAsGuest")}
               </button>
-            </form>
-          </>
+            )}
+            <button type="submit" disabled={loading} className="btn-primary mt-5 w-full gap-2 py-3.5 text-base">
+              <span>{loading ? t("shortening") : t("getShortLink")}</span>
+              {!loading && <ArrowRightIcon className="h-4 w-4" />}
+            </button>
+            <span role="status" className="sr-only">{loading ? t("shorteningStatus") : ""}</span>
+          </form>
         )}
-      </div>
-    </div>
+      </section>
+    </main>
   );
-};
-
-export default Hero;
+}

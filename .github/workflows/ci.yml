@@ -1,0 +1,54 @@
+# CI: lint, test and build every pull request and push.
+# On main, once everything passes, start the API repository's CI/CD workflow,
+# which builds the image with this UI inside and deploys it to Render.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: src
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the API repository's deploy
+        env:
+          # Fine-grained token with Actions: read and write on the API repository.
+          GH_TOKEN: ${{ secrets.API_REPO_DISPATCH_TOKEN }}
+          API_REPO: ${{ github.repository_owner }}/shorten_url
+        working-directory: .
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "API_REPO_DISPATCH_TOKEN is not set: checks passed, deploy not started."
+            exit 0
+          fi
+          gh workflow run ci-cd.yml --repo "$API_REPO" --ref main -f "ui_sha=$GITHUB_SHA"
+          echo "Started CI/CD in $API_REPO"

@@ -1,8 +1,12 @@
 {
     "rewrites": [
         {
-            "source": "/api/(.*)",
-            "destination": "https://api.tinyr.site/$1"
+            "source": "/auth",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/verify",
+            "destination": "/index.html"
         }
     ]
 }

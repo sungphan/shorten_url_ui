@@ -3,9 +3,32 @@
 
 <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TinyR</title>
+    <title>TinyR · Short links and QR codes</title>
+    <meta name="description" content="Shorten long URLs into tidy links and QR codes, and see how often they are clicked." />
+    <meta name="theme-color" content="#4338ca" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <!-- Link previews (Zalo, Facebook, Slack, X…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TinyR" />
+    <meta property="og:title" content="TinyR · Short links and QR codes" />
+    <meta property="og:description" content="Shorten long URLs into tidy links and QR codes, and see how often they are clicked." />
+    <meta property="og:image" content="%SITE_URL%/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Apply the saved theme before first paint (same rule as ThemeProvider). -->
+    <script>
+        try {
+            var t = localStorage.getItem("theme");
+            var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.classList.toggle("dark", dark);
+            document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        } catch (e) {}
+    </script>
 </head>
 
 <body>
