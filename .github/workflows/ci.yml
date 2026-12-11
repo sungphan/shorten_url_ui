@@ -46,8 +46,8 @@ jobs:
         working-directory: .
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "API_REPO_DISPATCH_TOKEN is not set: checks passed, deploy not started."
-            exit 0
+            echo "API_REPO_DISPATCH_TOKEN is not set: deploy was not started." >&2
+            exit 1
           fi
           if ! gh workflow view ci-cd.yml --repo "$API_REPO" >/dev/null 2>&1; then
             echo "Cannot access the API workflow on its default branch; check the workflow and token." >&2
