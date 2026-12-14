@@ -101,13 +101,18 @@ export default function Hero({ notice }) {
       return;
     }
 
+    const expiresAt = fromLocalInput(expiry);
+    if (expiry && !expiresAt) {
+      setError(t("invalidLocalExpiry"));
+      return;
+    }
     setError("");
     const requestedToken = localStorage.getItem("jwt_token");
     setLoading(true);
     try {
       const { data } = await url.getShortcode(original, {
         alias: isLogined ? alias.trim() : "",
-        expiresAt: fromLocalInput(expiry),
+        expiresAt,
       });
       const returnedUrl = data?.url;
       const short = normalizeWebUrl(

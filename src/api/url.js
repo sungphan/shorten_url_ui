@@ -31,11 +31,11 @@ const url = {
     return api.get("/links", { params }).then(normalizeResponse);
   },
   /** changes: { url?, alias?, expires_at? (ISO string, or null to remove) } */
-  updateLink: function (code, changes) {
-    return api.patch(path(code), changes).then(normalizeResponse);
+  updateLink: function (link, changes) {
+    return api.patch(path(link.short_code), changes, { params: { id: link.id } }).then(normalizeResponse);
   },
-  deleteLink: function (code) {
-    return api.delete(path(code));
+  deleteLink: function (link) {
+    return api.delete(path(link.short_code), { params: { id: link.id } });
   },
   getStats: function (code, days = 30) {
     return api.get(`${path(code)}/stats`, { params: { days } }).then(normalizeResponse);

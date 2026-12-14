@@ -10,6 +10,14 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig(({ command, mode }) => {
     const env = loadEnv(mode, process.cwd(), "");
 
+    if (mode === "standalone") {
+        const raw = env.VITE_API_BASE_URL;
+        const url = URL.parse(raw);
+        if (url?.protocol !== "https:" || !/^https:\/\/[^/?#@\\\s]+\/api\/v1\/?$/.test(raw)) {
+            throw new Error("Set VITE_API_BASE_URL to the HTTPS backend URL ending in /api/v1 for standalone hosting.");
+        }
+    }
+
     if (command === "build" && !env.VITE_API_BASE_URL) {
         throw new Error(
             "VITE_API_BASE_URL is not set. It normally comes from .env.production (/api/v1); " +

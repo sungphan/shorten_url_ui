@@ -93,7 +93,7 @@ function MyLinksForAccount() {
 
   // Search, sort and page live in the URL, so reload and Back keep them.
   const [params, setParams] = useSearchParams();
-  const search = params.get("q") ?? "";
+  const search = (params.get("q") ?? "").trim();
   const sort = SORTS.includes(params.get("sort")) ? params.get("sort") : "newest";
   const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
   const [query, setQuery] = useState(search);
@@ -139,8 +139,9 @@ function MyLinksForAccount() {
 
   // Debounce typing into the search box.
   useEffect(() => {
-    if (query === search) return;
-    const timer = setTimeout(() => updateParams({ q: query.trim(), page: 1 }), 300);
+    const trimmed = query.trim();
+    if (trimmed === search) return;
+    const timer = setTimeout(() => updateParams({ q: trimmed, page: 1 }), 300);
     return () => clearTimeout(timer);
   }, [query, search, updateParams]);
 
@@ -228,7 +229,7 @@ function MyLinksForAccount() {
     if (!link || deleting) return;
     setDeleting(true);
     try {
-      await url.deleteLink(link.short_code);
+      await url.deleteLink(link);
       setDialogOpen(false);
       await collapseRow(link.short_code);
       toast.add({ title: t("linkDeleted"), description: link.short_url });

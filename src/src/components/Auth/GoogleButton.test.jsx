@@ -21,6 +21,26 @@ describe("GoogleButton", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("lets the user retry after a configuration request fails", async () => {
+    supabase.getGoogleConfig.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({ projectId: "test" });
+    renderWithApp(<AuthContext.Provider value={{ authenticate: vi.fn() }}><GoogleButton /></AuthContext.Provider>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load Google sign-in");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /continue with google/i })).toBeEnabled();
+  });
+
+  it("lets the user retry after Firebase initialization fails", async () => {
+    supabase.getGoogleConfig.mockResolvedValue({ projectId: "test" });
+    supabase.prepareGoogleSignIn.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({});
+    renderWithApp(<AuthContext.Provider value={{ authenticate: vi.fn() }}><GoogleButton /></AuthContext.Provider>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load Google sign-in");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const button = await screen.findByRole("button", { name: /continue with google/i });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(supabase.prepareGoogleSignIn).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("starts the Google flow and reports a failure", async () => {
     supabase.getGoogleConfig.mockResolvedValue({ supabase_url: "https://x.supabase.co", publishable_key: "pk" });
     supabase.startGoogleSignIn.mockRejectedValue(new Error("boom"));

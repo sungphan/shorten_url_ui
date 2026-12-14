@@ -51,6 +51,8 @@ URL của backend không viết cứng trong code:
 - **Production:** bản build được backend Go phục vụ trên cùng domain với API, nên `src/.env.production`
   dùng đường dẫn tương đối `/api/v1`, không cần URL nào. Xem README của backend (mục 5) để build và deploy.
 
+- **Render preview và Vercel:** Khi triển khai riêng frontend, chọn thư mục `src` và chạy `pnpm build --mode standalone`. Đặt `VITE_API_BASE_URL` thành URL HTTPS của backend kèm `/api/v1`. Thêm origin frontend vào `CORS_ALLOWED_ORIGINS` của backend tương ứng. Với preview, dùng backend staging. Nếu site đã tồn tại, cập nhật biến trong dashboard rồi build lại.
+
 Xem `src/.env.example`.
 
 ### 3. Chạy ứng dụng

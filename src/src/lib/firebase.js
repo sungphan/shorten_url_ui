@@ -7,9 +7,9 @@ let signOutPromise;
 let popupClient;
 
 export function getGoogleConfig() {
-  providersPromise ??= api.get("/auth/providers").then(({ data }) => data?.google ?? null).catch(() => {
+  providersPromise ??= api.get("/auth/providers").then(({ data }) => data?.google ?? null).catch((err) => {
     providersPromise = undefined;
-    return null;
+    throw err;
   });
   return providersPromise;
 }
@@ -50,13 +50,20 @@ export async function finishGoogleSignIn(credential) {
 export async function registerWithEmail(name, email, password, onSignedIn = () => {}) {
   const { client, auth } = await prepareGoogleSignIn();
   const { user } = await auth.createUserWithEmailAndPassword(client, email, password);
-  onSignedIn();
+  let setupError;
   try {
+    onSignedIn();
     await auth.updateProfile(user, { displayName: name });
     await auth.sendEmailVerification(user);
-  } finally {
-    await auth.signOut(client);
+  } catch (cause) {
+    setupError = Object.assign(new Error("Account created, verification not completed", { cause }), { code: "account-created-verification-failed" });
   }
+  try {
+    await auth.signOut(client);
+  } catch (cause) {
+    throw Object.assign(new Error("Account created, sign-out failed", { cause }), { code: "account-created-signout-failed", setupError });
+  }
+  if (setupError) throw setupError;
 }
 
 export async function signInWithEmail(email, password, onSignedIn = () => {}) {

@@ -12,6 +12,7 @@ export default function SignupForm() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [takenEmail, setTakenEmail] = useState(""); // address that already has an account
+  const [createdEmail, setCreatedEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event) {
@@ -30,13 +31,18 @@ export default function SignupForm() {
     }
     setError("");
     setTakenEmail("");
+    setCreatedEmail("");
     setLoading(true);
 
     try {
       await withAuthLock(() => registerWithEmail(name, email, data.get("password"), clearAppSession));
       navigate("/verify", { replace: true, state: { email } });
     } catch (err) {
-      if (err.code === "auth/email-already-in-use") {
+      if (err.code === "account-created-verification-failed") {
+        setCreatedEmail(email);
+      } else if (err.code === "account-created-signout-failed") {
+        setError(t("accountCreatedSignoutFailed"));
+      } else if (err.code === "auth/email-already-in-use") {
         // Don't say how the account was made (password or Google): point at
         // every way in instead.
         setTakenEmail(email);
@@ -66,6 +72,7 @@ export default function SignupForm() {
       />
       <p id="password-hint" className="-mt-1.5 text-xs font-normal text-ink-3">{t("passwordHint")}</p>
       {error && <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+      {createdEmail && <div role="alert" className="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-sm"><p>{t("accountCreatedVerificationFailed")}</p><Link to="/auth?mode=signin" state={{ email: createdEmail }} className="link">{t("signInInstead")}</Link></div>}
       {takenEmail && (
         <div role="alert" className="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-sm font-normal text-ink-2">
           <p className="font-medium break-words text-ink">{t("emailHasAccount", { email: takenEmail })}</p>

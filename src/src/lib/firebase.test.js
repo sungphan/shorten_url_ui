@@ -4,6 +4,15 @@ vi.mock("../../api/axios", () => ({ default: { get: mocks.get } }));
 vi.mock("firebase/app", () => ({ initializeApp: mocks.initializeApp, getApps: mocks.getApps, deleteApp: mocks.deleteApp }));
 vi.mock("firebase/auth", () => ({ getAuth: mocks.getAuth, setPersistence: mocks.setPersistence, browserLocalPersistence: {}, inMemoryPersistence: {}, signInWithPopup: mocks.signInWithPopup, signInWithCredential: mocks.signInWithCredential, signOut: mocks.signOut, createUserWithEmailAndPassword: mocks.createUserWithEmailAndPassword, updateProfile: mocks.updateProfile, sendEmailVerification: mocks.sendEmailVerification, signInWithEmailAndPassword: mocks.signInWithEmailAndPassword, sendPasswordResetEmail: mocks.sendPasswordResetEmail, GoogleAuthProvider: class { static credentialFromResult() { return "credential"; } } }));
 beforeEach(() => { vi.resetModules(); vi.resetAllMocks(); });
+it("fetches provider settings again after a failed request", async () => {
+ const { getGoogleConfig } = await import("./firebase.js");
+ const google = { projectId: "test" };
+ mocks.get.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ data: { google } });
+ await expect(getGoogleConfig()).rejects.toThrow("offline");
+ await expect(getGoogleConfig()).resolves.toEqual(google);
+ expect(mocks.get).toHaveBeenCalledTimes(2);
+});
+
 it("returns the Firebase ID token and retains its session", async () => {
  mocks.get.mockResolvedValue({ data: { google: { apiKey:"public", authDomain:"example.firebaseapp.com", projectId:"example" } } });
  mocks.getApps.mockReturnValue([]); mocks.initializeApp.mockReturnValue({}); mocks.getAuth.mockReturnValue({});
@@ -24,6 +33,23 @@ it("sends verification for a new account and signs out", async () => {
  const { registerWithEmail } = await import("./firebase.js");
  await registerWithEmail("An", "a@example.com", "password123");
  expect(mocks.sendEmailVerification).toHaveBeenCalledOnce();
+ expect(mocks.signOut).toHaveBeenCalledOnce();
+});
+
+it.each([
+ ["sendEmailVerification", "account-created-verification-failed"],
+ ["signOut", "account-created-signout-failed"],
+ ["both", "account-created-signout-failed"],
+])("reports the failed signup step: %s", async (step, code) => {
+ mocks.get.mockResolvedValue({ data: { google: { projectId: "example" } } });
+ mocks.getApps.mockReturnValue([]); mocks.initializeApp.mockReturnValue({}); mocks.getAuth.mockReturnValue({});
+ mocks.createUserWithEmailAndPassword.mockResolvedValue({ user: {} });
+ if (step !== "signOut") mocks.sendEmailVerification.mockRejectedValue(new Error("network"));
+ if (step !== "sendEmailVerification") mocks.signOut.mockRejectedValue(new Error("storage"));
+ const { registerWithEmail } = await import("./firebase.js");
+ await expect(registerWithEmail("An", "a@gmail.com", "password123")).rejects.toMatchObject(
+   step === "both" ? { code, setupError: { code: "account-created-verification-failed" } } : { code }
+ );
  expect(mocks.signOut).toHaveBeenCalledOnce();
 });
 

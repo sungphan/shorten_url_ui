@@ -92,3 +92,21 @@ it("marks a rejected session expired even if Firebase logout fails", async () =>
  await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "user", oldValue: null, newValue: '{"name":"New"}' })); });
  expect(screen.getByText("signed out")).toBeInTheDocument();
 });
+
+it("waits for connectivity and backs off after failed refreshes", async () => {
+ const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+ try {
+  const exp = Math.floor(Date.now() / 1000) + 1;
+  localStorage.setItem("jwt_token", jwt({ firebase_token: jwt({ sub: "user-1" }), exp, is_verified: true }));
+  mocks.refreshFirebaseToken.mockRejectedValue(new Error("unavailable"));
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
+  expect(mocks.refreshFirebaseToken).not.toHaveBeenCalled();
+  online.mockReturnValue(true);
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(89999); });
+  expect(mocks.refreshFirebaseToken).toHaveBeenCalledTimes(2);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(mocks.refreshFirebaseToken).toHaveBeenCalledTimes(3);
+ } finally { online.mockRestore(); }
+});

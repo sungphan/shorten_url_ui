@@ -10,6 +10,7 @@ describe("datetime-local helpers", () => {
   it("returns empty values for bad input", () => {
     expect(fromLocalInput("")).toBeNull();
     expect(fromLocalInput("not a date")).toBeNull();
+    expect(fromLocalInput("2027-02-29T10:00")).toBeNull();
     expect(toLocalInput("nope")).toBe("");
   });
 });
