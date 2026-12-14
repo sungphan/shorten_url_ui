@@ -27,8 +27,8 @@ const url = {
     return api.post("/shorten", body).then(normalizeResponse);
   },
   /** params: { q, sort: "newest" | "oldest" | "clicks", page, page_size } */
-  getMyLinks: function (params = {}) {
-    return api.get("/links", { params }).then(normalizeResponse);
+  getMyLinks: function ({ signal, ...params } = {}) {
+    return api.get("/links", { params, signal }).then(normalizeResponse);
   },
   /** changes: { url?, alias?, expires_at? (ISO string, or null to remove) } */
   updateLink: function (link, changes) {
@@ -37,8 +37,8 @@ const url = {
   deleteLink: function (link) {
     return api.delete(path(link.short_code), { params: { id: link.id } });
   },
-  getStats: function (code, days = 30) {
-    return api.get(`${path(code)}/stats`, { params: { days } }).then(normalizeResponse);
+  getStats: function (link, days = 30) {
+    return api.get(`${path(link.short_code)}/stats`, { params: { days, id: link.id } }).then(normalizeResponse);
   },
 };
 

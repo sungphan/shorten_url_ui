@@ -3,7 +3,11 @@
 
 const en = {
   // App-wide
-  appTagline: "Short links and QR codes",
+  appTagline: "Paste a long URL to get a short link and a QR code.",
+  homeSeo: "Free URL Shortener and QR Code Generator | TinyR",
+  homeDescription: "Shorten a URL and download its QR code for free with TinyR. Sign in to edit your links and track clicks.",
+  guestQuestion: "Do I need an account?",
+  guestAnswer: "No. You can shorten a link and download its QR code as a guest. Sign in before creating a link to save it and track clicks.",
   skipToContent: "Skip to content",
   homeLink: "TinyR home",
   signIn: "Sign in",
@@ -37,6 +41,7 @@ const en = {
 
   // Errors (generic)
   errorGeneric: "The server had a problem. Try again in a moment.",
+  errorTimeout: "The request timed out. Check the result before trying again.",
   errorNetwork: "Can't reach the server. Check your connection and try again.",
   errorPageTitle: "This page stopped working",
   errorPageBody: "Reload to try again. Your saved links are not affected.",
@@ -193,9 +198,8 @@ const en = {
 
   // Stats
   statsTitle: "Clicks",
-  statsPeriod: "Last {days} days",
+  statsPeriod: "Last {days} days (UTC)",
   statsTotal: "All time: {total}",
-  statsPeriodTotal: "{count} in this period",
   statsLoadFailed: "Couldn't load the click history.",
   statsDay: "{date}: {count}",
   statsEmpty: "No clicks in this period yet.",
@@ -208,7 +212,11 @@ const en = {
 };
 
 const vi = {
-  appTagline: "Link rút gọn và mã QR",
+  appTagline: "Dán đường dẫn dài để nhận link ngắn và mã QR.",
+  homeSeo: "Rút gọn link miễn phí và tạo mã QR | TinyR",
+  homeDescription: "Rút gọn link và tải mã QR miễn phí với TinyR, không cần tài khoản. Đăng nhập để chỉnh sửa link và theo dõi lượt nhấp.",
+  guestQuestion: "Có cần đăng ký tài khoản không?",
+  guestAnswer: "Bạn có thể rút gọn link và tải mã QR ngay mà không cần tài khoản. Để lưu link và theo dõi lượt nhấp, hãy đăng nhập trước khi tạo link.",
   skipToContent: "Bỏ qua đến nội dung",
   homeLink: "Trang chủ TinyR",
   signIn: "Đăng nhập",
@@ -241,6 +249,7 @@ const vi = {
   next: "Sau",
 
   errorGeneric: "Máy chủ đang gặp sự cố. Thử lại sau ít phút nhé.",
+  errorTimeout: "Yêu cầu quá thời gian chờ. Hãy kiểm tra kết quả trước khi thử lại.",
   errorNetwork: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.",
   errorPageTitle: "Trang này ngừng hoạt động",
   errorPageBody: "Tải lại để thử lần nữa. Các link đã lưu không bị ảnh hưởng.",
@@ -390,9 +399,8 @@ const vi = {
   updateFailed: "Không cập nhật được link",
 
   statsTitle: "Lượt click",
-  statsPeriod: "{days} ngày qua",
+  statsPeriod: "{days} ngày qua (UTC)",
   statsTotal: "Tổng cộng: {total}",
-  statsPeriodTotal: "{count} trong khoảng này",
   statsLoadFailed: "Không tải được lịch sử click.",
   statsDay: "{date}: {count}",
   statsEmpty: "Chưa có lượt click nào trong khoảng này.",

@@ -29,6 +29,7 @@ function renderPage(route = "/links") {
 }
 
 const link = (i, extra = {}) => ({
+  id: String(i),
   short_code: `code${i}`,
   short_url: `https://tinyr.test/code${i}`,
   long_url: `https://example.com/${i}`,
@@ -71,7 +72,7 @@ describe("MyLinks", () => {
     renderPage("/links?q=shop&sort=clicks&page=2");
 
     expect(await screen.findByText("https://tinyr.test/code2")).toBeInTheDocument();
-    expect(api.getMyLinks).toHaveBeenCalledWith({ q: "shop", sort: "clicks", page: 2, page_size: 20 });
+    expect(api.getMyLinks).toHaveBeenCalledWith({ q: "shop", sort: "clicks", page: 2, page_size: 20, signal: expect.any(AbortSignal) });
     expect(screen.getByText(/page 2 of 3/i)).toBeInTheDocument();
     expect(screen.getByText(/^expired$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/search links/i)).toHaveValue("shop");
@@ -140,8 +141,24 @@ it("clears the old account's links and ignores its pending response when the acc
   await userEvent.click(screen.getByRole("button", { name: "Switch account" }));
   expect(screen.queryByText("https://tinyr.test/code1")).not.toBeInTheDocument();
   await waitFor(() => expect(api.getMyLinks).toHaveBeenCalledTimes(3));
+  expect(api.getMyLinks.mock.calls[1][0].signal.aborted).toBe(true);
   await act(async () => finishNew({ data: { links: [link(2)], total: 1 } }));
   expect(await screen.findByText("https://tinyr.test/code2")).toBeInTheDocument();
   await act(async () => finishOld({ data: { links: [link(1)], total: 1 } }));
   expect(screen.queryByText("https://tinyr.test/code1")).not.toBeInTheDocument();
+});
+
+it("marks a link expired while the list stays open", async () => {
+  vi.useFakeTimers();
+  try {
+    api.getMyLinks.mockResolvedValue({ data: { links: [link(1, { expires_at: new Date(Date.now() + 5000).toISOString() })], total: 1 } });
+    await act(async () => { renderPage(); });
+    expect(screen.getByText("https://tinyr.test/code1")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(4999));
+    expect(screen.queryByText("Expired")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

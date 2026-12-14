@@ -13,7 +13,7 @@ import { usePageTitle } from "../lib/usePageTitle.js";
 
 export default function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { t } = useI18n();
+  const { home, t } = useI18n();
   const mode = searchParams.get("mode") === "signup" ? "signup" : "signin";
   const isSignup = mode === "signup";
   const cardRef = useRef(null);
@@ -37,7 +37,7 @@ export default function AuthPage() {
     <main className="flex min-h-dvh flex-col bg-page px-4 pt-3 pb-12">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
         <Link
-          to="/"
+          to={home}
           className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
         >
           <ArrowLeftIcon className="h-4 w-4 shrink-0" />
@@ -49,7 +49,7 @@ export default function AuthPage() {
       <div className="flex flex-1 items-center justify-center py-8">
         <section ref={cardRef} className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-lg ring-1 ring-line sm:p-8">
           <div className="mb-6 flex flex-col items-center text-center">
-            <Link to="/" className="mb-4 transition-opacity hover:opacity-80">
+            <Link to={home} className="mb-4 transition-opacity hover:opacity-80">
               <img
                 src={assets.logo}
                 width="64"

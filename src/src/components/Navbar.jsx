@@ -9,7 +9,7 @@ import { LinkIcon } from "./icons.jsx";
 
 export default function Navbar({ solid = false }) {
   const { isLogined } = useContext(AuthContext);
-  const { t } = useI18n();
+  const { home, t } = useI18n();
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(() => window.scrollY > 10);
   const isSolid = solid || scrolled;
@@ -27,7 +27,7 @@ export default function Navbar({ solid = false }) {
         isSolid ? "border-b border-line/80 bg-surface/85 shadow-2xs backdrop-blur-md" : ""
       }`}
     >
-      <Link to="/" className="shrink-0 rounded-lg transition-opacity hover:opacity-80">
+      <Link to={home} className="shrink-0 rounded-lg transition-opacity hover:opacity-80">
         <img
           src={assets.logo}
           width="64"

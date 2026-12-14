@@ -410,6 +410,12 @@ export default function Hero({ notice }) {
           </form>
         )}
       </section>
+      {!result && !isLogined && (
+        <details className="mt-5 w-full max-w-xl text-sm text-white">
+          <summary className="cursor-pointer text-center">{t("guestQuestion")}</summary>
+          <p className="mt-2 text-center leading-relaxed">{t("guestAnswer")}</p>
+        </details>
+      )}
     </main>
   );
 }

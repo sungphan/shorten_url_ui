@@ -15,5 +15,6 @@ it("returns absolute short URLs for creation, listing, edits and stats", async (
   expect(mock.patch).toHaveBeenCalledWith("/links/a", {}, { params: { id: link.id } });
   await url.deleteLink(link);
   expect(mock.delete).toHaveBeenCalledWith("/links/a", { params: { id: link.id } });
-  expect((await url.getStats("a")).data.link.short_url).toBe(expected);
+  expect((await url.getStats(link)).data.link.short_url).toBe(expected);
+  expect(mock.get).toHaveBeenCalledWith("/links/a/stats", { params: { days: 30, id: link.id } });
 });

@@ -20,7 +20,7 @@ function GoogleMark() {
 // "Continue with Google" plus an "or" divider. Renders nothing when the backend
 // has no Firebase project configured.
 export default function GoogleButton() {
-  const { t } = useI18n();
+  const { home, t } = useI18n();
   const { authenticate, clearAppSession } = useContext(AuthContext);
   const navigate = useNavigate();
   const [enabled, setEnabled] = useState(false);
@@ -60,7 +60,7 @@ export default function GoogleButton() {
         try { await finishGoogleSignIn(credential); authenticate(data.token, data.user); }
         catch (err) { clearAppSession(); throw err; }
       });
-      navigate("/", { replace: true });
+      navigate(home, { replace: true });
     } catch (err) {
       setError(err.response?.data?.error === "google email requires separate verification" ? t("googleEmailNeedsVerification") : t("googleFailed"));
     } finally {
