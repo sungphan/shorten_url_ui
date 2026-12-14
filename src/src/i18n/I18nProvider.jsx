@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiErrorsVi, messages } from "./messages.js";
 import { I18nContext } from "./context.js";
@@ -15,7 +16,15 @@ function fill(template, vars) {
 }
 
 export function I18nProvider({ children }) {
-  const [lang, setLangState] = useState(initialLanguage);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [preferred, setLangState] = useState(initialLanguage);
+  const onHome = location.pathname === "/";
+  const english = new URLSearchParams(location.search).get("lang") === "en";
+  const lang = onHome ? (english ? "en" : "vi") : preferred;
+  const home = lang === "en" ? "/?lang=en" : "/";
+
+  if (preferred !== lang) setLangState(lang);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -24,8 +33,13 @@ export function I18nProvider({ children }) {
   const setLang = useCallback((next) => {
     if (!messages[next]) return;
     localStorage.setItem(STORAGE_KEY, next);
-    setLangState(next);
-  }, []);
+    if (onHome) {
+      const params = new URLSearchParams(location.search);
+      if (next === "en") params.set("lang", next);
+      else params.delete("lang");
+      navigate({ search: params.toString(), hash: location.hash }, { replace: true, state: location.state });
+    } else setLangState(next);
+  }, [location, navigate, onHome]);
 
   const value = useMemo(() => {
     const dict = messages[lang];
@@ -52,6 +66,7 @@ export function I18nProvider({ children }) {
 
     // Turns an axios error into a message in the current language.
     function apiError(err, fallbackKey = "errorGeneric") {
+      if (err?.code === "ECONNABORTED" || err?.code === "ETIMEDOUT") return t("errorTimeout");
       if (err?.response === undefined && err?.request) return t("errorNetwork");
       const message = err?.response?.data?.error;
       if (typeof message !== "string" || !message) return t(fallbackKey);
@@ -61,6 +76,7 @@ export function I18nProvider({ children }) {
 
     return {
       lang,
+      home,
       setLang,
       t,
       apiError,
@@ -68,7 +84,7 @@ export function I18nProvider({ children }) {
       formatDateTime: safe(dateTimeFmt),
       formatNumber: (n) => numberFmt.format(n),
     };
-  }, [lang, setLang]);
+  }, [lang, home, setLang]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

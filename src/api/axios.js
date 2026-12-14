@@ -7,6 +7,7 @@ export function isSessionEndpoint(url = "") {
 
 const api = axios.create({
     // Set in .env.development (dev) or the hosting dashboard (prod); see vite.config.js.
+    timeout: 60000,
     baseURL: import.meta.env.VITE_API_BASE_URL,
 });
 

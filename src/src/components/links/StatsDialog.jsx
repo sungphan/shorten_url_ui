@@ -17,7 +17,7 @@ export default function StatsDialog({ link, open, onOpenChange }) {
     let cancelled = false;
     setState({ data: null, error: "" });
     url
-      .getStats(link.short_code, days)
+      .getStats(link, days)
       .then(({ data }) => !cancelled && setState({ data, days, error: "" }))
       .catch((err) => !cancelled && setState({ data: null, error: apiError(err, "statsLoadFailed") }));
     return () => {
@@ -25,7 +25,7 @@ export default function StatsDialog({ link, open, onOpenChange }) {
     };
   }, [open, link, days, apiError]);
 
-  const data = state.days === days && state.data?.link?.short_code === link?.short_code ? state.data : null;
+  const data = state.days === days && state.data?.link?.id === link?.id && state.data?.link?.short_code === link?.short_code ? state.data : null;
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={t("statsTitle")} description={link?.short_url} wide>

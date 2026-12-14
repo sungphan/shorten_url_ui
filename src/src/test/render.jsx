@@ -6,8 +6,8 @@ import { I18nProvider } from "../i18n/I18nProvider.jsx";
 export function renderWithApp(ui, { lang = "en", route = "/" } = {}) {
   localStorage.setItem("lang", lang);
   return render(
-    <I18nProvider>
-      <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
-    </I18nProvider>,
+    <MemoryRouter initialEntries={[route === "/" && lang === "en" ? "/?lang=en" : route]}>
+      <I18nProvider>{ui}</I18nProvider>
+    </MemoryRouter>,
   );
 }

@@ -9,17 +9,17 @@ import { I18nProvider } from "./i18n/I18nProvider.jsx";
 import { ThemeProvider } from "./theme/ThemeProvider.jsx";
 
 createRoot(document.getElementById("root")).render(
-  <I18nProvider>
-    <ThemeProvider>
-      <ErrorBoundary>
-        <BrowserRouter>
+  <BrowserRouter>
+    <I18nProvider>
+      <ThemeProvider>
+        <ErrorBoundary>
           <Toaster>
             <Tooltip.Provider delay={300}>
               <App />
             </Tooltip.Provider>
           </Toaster>
-        </BrowserRouter>
-      </ErrorBoundary>
-    </ThemeProvider>
-  </I18nProvider>,
+        </ErrorBoundary>
+      </ThemeProvider>
+    </I18nProvider>
+  </BrowserRouter>,
 );

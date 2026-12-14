@@ -22,12 +22,12 @@ export default function AvatarMenu() {
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
   const toast = Toast.useToastManager();
-  const { t } = useI18n();
+  const { home, t } = useI18n();
 
   async function handleSignOut() {
     try {
       await logout();
-      navigate("/", { replace: true });
+      navigate(home, { replace: true });
     } catch {
       toast.add({ title: t("signOutFailed"), type: "error" });
     }

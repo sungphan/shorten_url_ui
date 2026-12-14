@@ -9,7 +9,7 @@ import { withAuthLock } from "../../lib/authLock.js";
 
 export default function SigninForm() {
   const { authenticate, clearAppSession } = useContext(AuthContext);
-  const { t, apiError } = useI18n();
+  const { home, t, apiError } = useI18n();
   const navigate = useNavigate();
   const prefill = useLocation().state?.email ?? ""; // from "already has an account"
   const [error, setError] = useState("");
@@ -40,7 +40,7 @@ export default function SigninForm() {
         navigate("/verify", { replace: true, state: { email } });
         return;
       }
-      navigate("/", { replace: true });
+      navigate(home, { replace: true });
     } catch (err) {
       setError(apiError(err, "signInFailed"));
     } finally {

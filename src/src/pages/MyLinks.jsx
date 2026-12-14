@@ -87,7 +87,7 @@ export default function MyLinks() {
 
 function MyLinksForAccount() {
   const { isLogined } = useContext(AuthContext);
-  const { t, apiError, formatDate, formatDateTime } = useI18n();
+  const { home, t, apiError, formatDate, formatDateTime } = useI18n();
   const toast = Toast.useToastManager();
   usePageTitle(t("myLinks"));
 
@@ -103,7 +103,19 @@ function MyLinksForAccount() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const listRef = useRef(null);
-  const requestRef = useRef(0);
+  const requestRef = useRef(null);
+  const [clock, setClock] = useState(Date.now);
+
+  useEffect(() => {
+    let next = Infinity;
+    for (const link of data?.links ?? []) {
+      const expiry = Date.parse(link.expires_at);
+      if (!link.expired && expiry > clock) next = Math.min(next, expiry);
+    }
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => setClock(Date.now()), Math.min(next - Date.now(), 2147483647));
+    return () => clearTimeout(timer);
+  }, [data, clock]);
 
   // One dialog at a time: { kind: "edit" | "stats" | "qr" | "delete", link }.
   // `dialog` stays set while it animates closed, so `open` is separate.
@@ -146,12 +158,15 @@ function MyLinksForAccount() {
   }, [query, search, updateParams]);
 
   const load = useCallback(async () => {
-    const request = ++requestRef.current;
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const { signal } = controller;
     setLoading(true);
     setError("");
     try {
-      const { data: body } = await url.getMyLinks({ q: search || undefined, sort, page, page_size: PAGE_SIZE });
-      if (request !== requestRef.current) return;
+      const { data: body } = await url.getMyLinks({ q: search || undefined, sort, page, page_size: PAGE_SIZE, signal });
+      if (signal.aborted) return;
       const links = Array.isArray(body?.links) ? body.links : [];
       const total = Number(body?.total) || 0;
       if (links.length === 0 && page > 1 && total > 0) {
@@ -160,16 +175,16 @@ function MyLinksForAccount() {
       }
       setData({ links, total });
     } catch (err) {
-      if (request === requestRef.current) setError(apiError(err, "loadFailed"));
+      if (!signal.aborted) setError(apiError(err, "loadFailed"));
     } finally {
-      if (request === requestRef.current) setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [search, sort, page, apiError, updateParams]);
 
   useEffect(() => {
     const requests = requestRef;
     if (isLogined) load();
-    return () => { requests.current++; };
+    return () => { requests.current?.abort(); };
   }, [isLogined, load]);
 
   const listSignature = data?.links.map((l) => l.short_code).join(",") ?? "";
@@ -260,7 +275,7 @@ function MyLinksForAccount() {
               <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t("myLinks")}</h1>
               {data && !error && <p className="mt-1 text-sm text-ink-3 tabular-nums">{t("linkCount", { count: data.total })}</p>}
             </div>
-            <Link to="/" className="btn-primary gap-1.5 px-4 py-2.5 text-sm">
+            <Link to={home} className="btn-primary gap-1.5 px-4 py-2.5 text-sm">
               <PlusIcon className="h-4 w-4" />
               <span>{t("shortenAUrl")}</span>
             </Link>
@@ -353,7 +368,7 @@ function MyLinksForAccount() {
               ) : (
                 <>
                   <p className="mt-4 text-sm text-ink-2">{t("noLinksYet")}</p>
-                  <Link to="/" className="btn-primary mt-4 gap-1.5 px-5 py-2.5 text-sm">
+                  <Link to={home} className="btn-primary mt-4 gap-1.5 px-5 py-2.5 text-sm">
                     <PlusIcon className="h-4 w-4" />
                     <span>{t("shortenFirst")}</span>
                   </Link>
