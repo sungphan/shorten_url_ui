@@ -15,5 +15,5 @@ export function toLocalInput(value) {
 export function fromLocalInput(value) {
   if (!value) return null;
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  return toLocalInput(d) === value ? d.toISOString() : null;
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthContext } from "../../context/AuthContext.js";
 import { renderWithApp } from "../test/render.jsx";
@@ -8,6 +8,8 @@ import Toaster from "./Toaster.jsx";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("../../api/url", () => ({ default: { getShortcode: request } }));
+vi.mock("./Navbar", () => ({ default: () => null }));
+const { default: Home } = await import("../pages/Home.jsx");
 const { default: Hero } = await import("./Hero.jsx");
 
 it("lets an expired user explicitly clear the session and retry as a guest", async () => {
@@ -71,4 +73,29 @@ it("does not sign out if the session changed before clicking guest", async () =>
  await userEvent.click(button);
  expect(logout).not.toHaveBeenCalled();
  expect(localStorage.getItem("jwt_token")).toBe("new-token");
+});
+
+it.each([true, false])("clears account data when switching users (pending: %s)", async (pending) => {
+ let finish;
+ request.mockReset().mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+ function Switcher() {
+   const [accountId, setAccountId] = useState(1);
+   return <Toaster><AuthContext.Provider value={{ isLogined: true, accountId }}>
+     <button onClick={() => setAccountId(2)}>Switch account</button>
+     <Home />
+   </AuthContext.Provider></Toaster>;
+ }
+ renderWithApp(<Switcher />);
+ await userEvent.type(screen.getByLabelText("URL"), "https://example.com/private");
+ await userEvent.click(screen.getByRole("button", { name: /get short link/i }));
+ expect(request).toHaveBeenCalledOnce();
+ const complete = () => act(async () => finish({ data: { url: "https://short.example/abc" } }));
+ if (!pending) {
+   await complete();
+   expect(screen.getByText("https://short.example/abc")).toBeInTheDocument();
+ }
+ await userEvent.click(screen.getByRole("button", { name: "Switch account" }));
+ if (pending) await complete();
+ expect(screen.getByLabelText("URL")).toHaveValue("");
+ expect(screen.queryByText("https://short.example/abc")).not.toBeInTheDocument();
 });

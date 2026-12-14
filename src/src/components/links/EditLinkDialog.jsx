@@ -33,7 +33,7 @@ export default function EditLinkDialog({ link, open, onOpenChange, onSaved }) {
     const nextExpiry = never ? null : fromLocalInput(expiry);
     const prevExpiry = link.expires_at ? new Date(link.expires_at).toISOString() : null;
     if (!never && !nextExpiry) {
-      setError(t("expiryHint"));
+      setError(t("invalidLocalExpiry"));
       return;
     }
     if (nextExpiry !== prevExpiry && !(nextExpiry && prevExpiry && toLocalInput(nextExpiry) === toLocalInput(prevExpiry))) {
@@ -47,7 +47,7 @@ export default function EditLinkDialog({ link, open, onOpenChange, onSaved }) {
     setSaving(true);
     setError("");
     try {
-      const { data } = await url.updateLink(link.short_code, changes);
+      const { data } = await url.updateLink(link, changes);
       onSaved(link, data.link);
       onOpenChange(false);
     } catch (err) {

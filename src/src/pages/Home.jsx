@@ -8,7 +8,7 @@ import { usePageTitle } from "../lib/usePageTitle.js";
 
 export default function Home() {
   const { state } = useLocation();
-  const { isLogined } = useContext(AuthContext);
+  const { isLogined, accountId } = useContext(AuthContext);
   const { t } = useI18n();
   usePageTitle(`TinyR · ${t("appTagline")}`, { exact: true });
 
@@ -19,7 +19,7 @@ export default function Home() {
   return (
     <>
       <Navbar />
-      <Hero notice={notice} />
+      <Hero key={accountId} notice={notice} />
     </>
   );
 }

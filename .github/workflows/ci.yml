@@ -32,6 +32,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm build --mode standalone
+        env:
+          VITE_API_BASE_URL: https://api.example.test/api/v1
 
   deploy:
     needs: check

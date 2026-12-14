@@ -46,7 +46,12 @@ export function AuthProvider({ children }) {
     if (!token) return;
     let cancelled = false;
     let timer;
+    let retryDelay = 30000;
     const refresh = async () => {
+      if (!navigator.onLine) {
+        window.addEventListener("online", refresh, { once: true });
+        return;
+      }
       const previous = localStorage.getItem("jwt_token");
       if (previous !== token) return;
       const firebaseToken = readClaims(token)?.firebase_token;
@@ -63,13 +68,16 @@ export function AuthProvider({ children }) {
       } catch (err) {
         if (cancelled || localStorage.getItem("jwt_token") !== token) return;
         if (err.response?.status === 401 || err.code === "auth/user-disabled" || err.code === "auth/user-token-expired") { setSessionExpired(true); void logout(token).catch(() => {}); }
-        else timer = setTimeout(refresh, 30000);
+        else {
+          timer = setTimeout(refresh, retryDelay);
+          retryDelay = Math.min(retryDelay * 2, 5 * 60 * 1000);
+        }
       }
     };
     const expiresIn = readClaims(token).exp * 1000 - Date.now();
     const expiryTimer = setTimeout(() => setSessionExpired(true), Math.max(0, expiresIn));
     timer = setTimeout(refresh, Math.max(0, expiresIn - 5 * 60 * 1000));
-    return () => { cancelled = true; clearTimeout(timer); clearTimeout(expiryTimer); };
+    return () => { cancelled = true; window.removeEventListener("online", refresh); clearTimeout(timer); clearTimeout(expiryTimer); };
   }, [token, logout]);
 
   // Layout effect: it runs before the passive effects of child pages, so the

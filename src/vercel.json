@@ -7,6 +7,15 @@
         {
             "source": "/verify",
             "destination": "/index.html"
+        },
+        {
+            "source": "/links",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/forgot-password",
+            "destination": "/index.html"
         }
-    ]
+    ],
+    "buildCommand": "pnpm build --mode standalone"
 }

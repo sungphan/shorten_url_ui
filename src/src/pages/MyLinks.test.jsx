@@ -54,6 +54,18 @@ describe("MyLinks", () => {
     expect(await screen.findByText("https://tinyr.test/code1")).toBeInTheDocument();
   });
 
+  it.each(["/links?q=shop", "/links?q=shop%20&page=2"])("keeps page 2 with whitespace in %s", async (route) => {
+    api.getMyLinks.mockResolvedValue({ data: { links: [link(1)], total: 45 } });
+    renderPage(route);
+    if (!route.includes("page=2")) {
+      await userEvent.type(await screen.findByRole("searchbox"), " ");
+      await userEvent.click(screen.getByRole("button", { name: /next/i }));
+    }
+    expect(await screen.findByText(/page 2 of 3/i)).toBeInTheDocument();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    expect(api.getMyLinks).toHaveBeenLastCalledWith(expect.objectContaining({ q: "shop", page: 2 }));
+  });
+
   it("sends search, sort and page from the URL and shows the pager", async () => {
     api.getMyLinks.mockResolvedValue({ data: { links: [link(1), link(2, { expired: true })], total: 45 } });
     renderPage("/links?q=shop&sort=clicks&page=2");

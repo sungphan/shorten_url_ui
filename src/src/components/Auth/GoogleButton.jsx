@@ -27,24 +27,25 @@ export default function GoogleButton() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [configError, setConfigError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setConfigError(false);
+    setReady(false);
     getGoogleConfig().then(async (cfg) => {
       if (!alive || !cfg) return;
       setEnabled(true);
-      try {
-        await prepareGoogleSignIn();
-        if (alive) setReady(true);
-      } catch {
-        if (alive) setError(t("googleFailed"));
-      }
-    });
+      await prepareGoogleSignIn();
+      if (alive) setReady(true);
+    }).catch(() => { if (alive) setConfigError(true); });
     return () => {
       alive = false;
     };
-  }, [t]);
+  }, [attempt]);
 
+  if (configError) return <div role="alert"><p>{t("googleConfigFailed")}</p><button type="button" className="link" onClick={() => setAttempt((value) => value + 1)}>{t("tryAgain")}</button></div>;
   if (!enabled) return null;
 
   async function handleClick() {
