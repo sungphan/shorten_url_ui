@@ -1,62 +1,54 @@
-# TinyR URL Shortener – Frontend
+# TinyR web app
 
-TinyR Frontend là giao diện người dùng cho hệ thống rút gọn URL TinyR, xây dựng dưới dạng SPA (Single Page Application) với React. Mục tiêu tập trung vào tốc độ, UX hiện đại và thiết kế Responsive.
+TinyR lets visitors create short links and redirect through them. Signed-in users can manage their links and view click statistics. This repository contains the React web app; the Go API is in [shorten_url](https://github.com/sungphan/shorten_url).
 
-## Công nghệ
+**Live demo:** [rutgon.site](https://rutgon.site)
 
-| Lĩnh vực          | Công nghệ           |
-|------------------|---------------------|
-| Framework         | React.js (Hooks)    |
-| Build Tool        | Vite                |
-| Styling           | Tailwind CSS        |
-| Routing           | React Router DOM    |
-| State Management  | Context API         |
+## Features
 
-## Kiến trúc thư mục
+- Shorten links as a guest, with copy and QR code options.
+- Sign in to manage links, set aliases or expiry, and review click statistics.
+- English and Vietnamese interface; the production UI is served with the API on one domain.
 
+## Requirements
+
+- Node.js 24+
+- pnpm 12.10.1 (enabled through Corepack)
+- The [TinyR API](https://github.com/sungphan/shorten_url) running locally for API-backed features
+
+## Run locally
+
+1. Clone the repository and enter the app directory:
+
+   ```sh
+   git clone https://github.com/sungphan/shorten_url_ui.git
+   cd shorten_url_ui/src
+   ```
+
+2. Install dependencies and start Vite:
+
+   ```sh
+   corepack enable
+   pnpm install --frozen-lockfile
+   pnpm dev
+   ```
+
+3. Open the local URL printed by Vite (usually <http://localhost:5173>).
+
+The development config calls `/api/v1` and proxies it to `http://localhost:8080`. Start the API in the sibling `shorten_url` checkout first. To use another API, set `VITE_PROXY_TARGET` in `src/.env.development.local`.
+
+## Check and build
+
+Run these from `src/`:
+
+```sh
+pnpm lint
+pnpm test
+pnpm build
 ```
-src/
-├── api/ # Gọi backend
-├── context/ # Phiên đăng nhập
-└── src/
-    ├── assets/ # Hình ảnh, icon
-    ├── components/ # Thành phần giao diện
-    ├── pages/ # Các trang giao diện
-    └── App.jsx # Router và root component
-```
 
-## Điểm nhấn kỹ thuật
+The default build is intended to be served by the Go API on the same domain. To build a standalone preview, set `VITE_API_BASE_URL` to the HTTPS API URL ending in `/api/v1` and run `pnpm build --mode standalone`; that build is marked `noindex`.
 
-- Khách có thể rút gọn URL, sao chép link và tải mã QR.
-- Tài khoản mới xác minh bằng liên kết email của Firebase.
-- Phiên Firebase được gia hạn khi còn hợp lệ; khi đăng xuất cần xóa thành công phiên Firebase.
-- Responsive Design với Tailwind CSS theo hướng Mobile First.
+## Configuration
 
-## Hướng dẫn chạy
-
-### 1. Clone và cài đặt
-
-Cần pnpm `12.10.1`.
-
-```bash
-git clone https://github.com/sung2708/shorten_url_ui
-cd shorten_url_ui/src
-pnpm install --frozen-lockfile
-```
-### 2. Biến môi trường
-URL của backend không viết cứng trong code:
-
-- **Dev:** `src/.env.development` (đã có sẵn) gọi `/api/v1` và proxy sang backend local `http://localhost:8080`.
-  Muốn đổi cho riêng máy bạn thì tạo `src/.env.development.local`.
-- **Production:** bản build được backend Go phục vụ trên cùng domain với API, nên `src/.env.production`
-  dùng đường dẫn tương đối `/api/v1`, không cần URL nào. Xem README của backend (mục 5) để build và deploy.
-
-- **Render preview và Vercel:** Bản standalone dùng cho preview và có `noindex`. SEO song ngữ dùng bản build cùng Go backend với `PUBLIC_BASE_URL`. Khi triển khai riêng frontend, chọn thư mục `src` và chạy `pnpm build --mode standalone`. Đặt `VITE_API_BASE_URL` thành URL HTTPS của backend kèm `/api/v1`. Thêm origin frontend vào `CORS_ALLOWED_ORIGINS` của backend tương ứng. Với preview, dùng backend staging. Nếu site đã tồn tại, cập nhật biến trong dashboard rồi build lại.
-
-Xem `src/.env.example`.
-
-### 3. Chạy ứng dụng
-```bash
-pnpm dev
-```
-Project by **sung2708**
+See [`src/.env.example`](src/.env.example). Firebase web configuration is fetched from the API, so configure it on the backend rather than adding credentials to this repository. For API and database setup, follow the backend README.
